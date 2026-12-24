@@ -50,7 +50,8 @@ nav{display:flex;gap:8px;margin-bottom:12px}nav button{flex:1}nav button.on{bord
   <div class="card" id="result" hidden></div>
   <div class="card" id="memoCard" hidden>
     <label for="memo">내 해석</label><textarea id="memo" rows="4"></textarea>
-    <button class="main" id="save">기록 저장</button>
+    <button class="main" id="askCopy">질문+괘 복사 (Claude에 붙여넣기)</button>
+    <button class="main" id="save" style="margin-top:8px">기록 저장</button>
   </div>
 </section>
 
@@ -158,6 +159,21 @@ function describe(box,n){
   part("본괘",ben);if(moving.length)part("지괘",ji);
   box.append(el("p",(moving.length?"변효: 아래에서 "+moving.join(", ")+"번째. ":"")+RULE[moving.length],"sub"),el("div","뽑은 수: "+n,"sub"));
 }
+function askText(q,date,n){
+  const{ben,ji,moving}=analyze(n);
+  const L=h=>h.name+" (제"+h.no+"괘, 위 "+h.up+" "+T[h.up][1]+" / 아래 "+h.low+" "+T[h.low][1]+")";
+  return["주역점 해설을 부탁해요.","","날짜: "+date,"질문: "+(q||"(질문 없음)"),"뽑은 수(초효부터): "+n,
+    "본괘: "+L(ben),"변효: "+(moving.length?"아래에서 "+moving.join(", ")+"번째 효":"없음"),
+    "지괘: "+(moving.length?L(ji):"없음"),"","질문에 맞춰 괘사와 해당 효사를 풀어 주세요."].join("\n");
+}
+async function copyAsk(btn,q,date,n){
+  const t=btn.textContent;
+  try{await navigator.clipboard.writeText(askText(q,date,n));btn.textContent="복사했어요! Claude에 붙여넣으세요"}
+  catch{const a=document.createElement("textarea");a.value=askText(q,date,n);document.body.append(a);a.select();
+    let ok=false;try{ok=document.execCommand("copy")}catch{}a.remove();btn.textContent=ok?"복사했어요! Claude에 붙여넣으세요":"복사가 안 돼요"}
+  setTimeout(()=>btn.textContent=t,2500);
+}
+$("askCopy").onclick=e=>copyAsk(e.target,$("q").value.trim(),$("date").value||today(),lines.join(""));
 function draw(){
   const n=lines.join("");
   $("toss").disabled=n.length>=6;
@@ -214,6 +230,7 @@ function open(r){
   describe(d,r.nums);
   const field=(label,val)=>{const t=el("textarea");t.rows=3;t.value=val||"";d.append(el("label",label),t);return t};
   const memo=field("내 해석",r.memo),after=field("나중에 보니 실제로는",r.after);
+  const ask=el("button","질문+괘 복사","main");ask.onclick=e=>copyAsk(e.target,r.q,r.date,r.nums);d.append(ask);
   const row=el("div",null,"row"),ok=el("button","수정 저장"),del=el("button","삭제"),close=el("button","닫기");
   ok.onclick=async()=>{try{await put({...r,memo:memo.value.trim(),after:after.value.trim()});r=records.find(x=>x.id===r.id);ok.textContent="저장됨"}catch{ok.textContent="실패, 다시"}};
   let sure=false;
